@@ -469,6 +469,20 @@ message MessageRequest {
 
   // Status Message: allow contacts to reshare it, on when not set
   OptionalBool canBeReshared = 21;
+
+  // 22 is reserved for viewOnce (devlikeapro/gows-plus#21)
+
+  // PIX message (static key with native "copy" button)
+  PixMessage pix = 23;
+}
+
+message PixMessage {
+  string merchantName = 1;
+  string key = 2;
+  // CPF | CNPJ | PHONE | EMAIL | EVP
+  string keyType = 3;
+  // Generated if empty
+  string referenceId = 4;
 }
 
 message Row {
