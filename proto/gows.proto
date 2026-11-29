@@ -384,6 +384,8 @@ message Media {
   string filename = 5;
   string contentPath = 6;
   VideoInfo video = 7;
+  // Optional Opus bytes for sound stickers (type=STICKER).
+  bytes audioContent = 8;
 }
 
 message LinkPreview {

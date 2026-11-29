@@ -550,8 +550,7 @@ func (s *Server) SendMessage(ctx context.Context, req *__.MessageRequest) (*__.M
 				cli.Log.Errorf("Failed to get sticker dimensions: %v", err)
 			}
 
-			// Attach
-			message.StickerMessage = &waE2E.StickerMessage{
+			sticker := &waE2E.StickerMessage{
 				Mimetype:      proto.String(req.Media.Mimetype),
 				Height:        proto.Uint32(imgSize.Height),
 				Width:         proto.Uint32(imgSize.Width),
@@ -561,8 +560,50 @@ func (s *Server) SendMessage(ctx context.Context, req *__.MessageRequest) (*__.M
 				FileLength:    &mediaResponse.FileLength,
 				MediaKey:      mediaResponse.MediaKey,
 				FileEncSHA256: mediaResponse.FileEncSHA256,
+				ContextInfo:   contextInfo,
 			}
-			message.StickerMessage.ContextInfo = contextInfo
+			// Clients skip animation (and often sound) when isAnimated is omitted.
+			if media.IsAnimatedWebP(req.Media.Content) {
+				sticker.IsAnimated = proto.Bool(true)
+			}
+
+			// Sound sticker: nest Opus AudioMessage and wrap as audioStickerMessage (field 134)
+			if audioBytes := req.Media.GetAudioContent(); len(audioBytes) > 0 {
+				audioResp, err := cli.UploadMedia(ctx, jid, audioBytes, whatsmeow.MediaAudio)
+				if err != nil {
+					return nil, err
+				}
+				mime := "audio/ogg; codecs=opus"
+				// WhatsApp expects whole seconds ≥ 1; Duration used to be a stub → always 0.
+				seconds := uint32(1)
+				if d, err := media.Duration(audioBytes); err == nil {
+					if s := uint32(d + 0.5); s > 1 {
+						seconds = s
+					}
+				} else {
+					cli.Log.Warnf("sound sticker: could not parse Opus duration: %v", err)
+				}
+				sticker.IsAnimated = proto.Bool(true)
+				sticker.Audio = &waE2E.StickerMessage_AudioMessage{
+					AudioMessage: &waE2E.AudioMessage{
+						Mimetype:      &mime,
+						URL:           &audioResp.URL,
+						DirectPath:    &audioResp.DirectPath,
+						MediaKey:      audioResp.MediaKey,
+						FileEncSHA256: audioResp.FileEncSHA256,
+						FileSHA256:    audioResp.FileSHA256,
+						FileLength:    &audioResp.FileLength,
+						Seconds:       &seconds,
+					},
+				}
+				premium := int32(0)
+				sticker.Premium = &premium
+				message.AudioStickerMessage = &waE2E.FutureProofMessage{
+					Message: &waE2E.Message{StickerMessage: sticker},
+				}
+			} else {
+				message.StickerMessage = sticker
+			}
 		}
 
 		// Newsletters
