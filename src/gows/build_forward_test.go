@@ -239,3 +239,46 @@ func TestBuildForwardedMessage_DropsMessageContextInfo(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, out.MessageContextInfo)
 }
+
+func TestBuildForwardedMessage_Pix(t *testing.T) {
+	built, err := BuildPixMessage(PixMessage{MerchantName: "m", Key: "k", KeyType: "EVP"}, nil)
+	require.NoError(t, err)
+
+	out, err := BuildForwardedMessage(incoming(built), nil, false)
+
+	require.NoError(t, err)
+	require.NotNil(t, out.InteractiveMessage)
+	assert.True(t, IsPixMessage(out))
+	assert.True(t, out.InteractiveMessage.GetContextInfo().GetIsForwarded())
+	assert.Equal(t, uint32(1), out.InteractiveMessage.GetContextInfo().GetForwardingScore())
+}
+
+func TestBuildForwardedMessage_RefusesOtherInteractive(t *testing.T) {
+	original := incoming(&waE2E.Message{
+		InteractiveMessage: &waE2E.InteractiveMessage{
+			InteractiveMessage: &waE2E.InteractiveMessage_NativeFlowMessage_{
+				NativeFlowMessage: &waE2E.InteractiveMessage_NativeFlowMessage{
+					Buttons: []*waE2E.InteractiveMessage_NativeFlowMessage_NativeFlowButton{{
+						Name: proto.String("quick_reply"),
+					}},
+				},
+			},
+		},
+	})
+
+	out, err := BuildForwardedMessage(original, nil, false)
+
+	assert.ErrorIs(t, err, ErrCannotForward)
+	assert.Nil(t, out)
+}
+
+func TestBuildForwardedMessage_PixCharge(t *testing.T) {
+	built, err := BuildPixMessage(PixMessage{MerchantName: "m", Key: "k", KeyType: "EVP", Amount: 100}, nil)
+	require.NoError(t, err)
+
+	out, err := BuildForwardedMessage(incoming(built), nil, false)
+
+	require.NoError(t, err)
+	assert.True(t, IsPixMessage(out))
+	assert.True(t, out.InteractiveMessage.GetContextInfo().GetIsForwarded())
+}
