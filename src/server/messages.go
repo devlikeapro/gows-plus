@@ -134,7 +134,7 @@ func (s *Server) SendMessage(ctx context.Context, req *__.MessageRequest) (*__.M
 			return nil, status.Errorf(codes.InvalidArgument, "failed to forward message '%s': %v", fwd.GetMessageId(), err)
 		}
 		if gows.IsPixMessage(message) {
-			extra.AdditionalNodes = &[]waBinary.Node{gows.PixBizNode()}
+			extra.AdditionalNodes = &[]waBinary.Node{gows.PixBizNode(message)}
 		}
 	} else if req.GetPollVote() != nil {
 		vote := req.PollVote
@@ -293,6 +293,16 @@ func (s *Server) SendMessage(ctx context.Context, req *__.MessageRequest) (*__.M
 			Key:          req.Pix.Key,
 			KeyType:      req.Pix.KeyType,
 			ReferenceID:  req.Pix.ReferenceId,
+			Amount:       req.Pix.Amount,
+			Code:         req.Pix.Code,
+			Description:  req.Pix.Description,
+		}
+		for _, item := range req.Pix.Items {
+			pix.Items = append(pix.Items, gows.PixItem{
+				Name:     item.GetName(),
+				Amount:   item.GetAmount(),
+				Quantity: item.GetQuantity(),
+			})
 		}
 		message, err = gows.BuildPixMessage(pix, contextInfo)
 		if err != nil {
@@ -301,7 +311,7 @@ func (s *Server) SendMessage(ctx context.Context, req *__.MessageRequest) (*__.M
 			}
 			return nil, err
 		}
-		extra.AdditionalNodes = &[]waBinary.Node{gows.PixBizNode()}
+		extra.AdditionalNodes = &[]waBinary.Node{gows.PixBizNode(message)}
 	} else if req.Location != nil {
 		// Location Message
 		locationMessage := &waE2E.LocationMessage{

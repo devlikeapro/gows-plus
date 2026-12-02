@@ -113,7 +113,9 @@ func TestIsPixMessage(t *testing.T) {
 }
 
 func TestPixBizNode(t *testing.T) {
-	node := PixBizNode()
+	built, err := BuildPixMessage(PixMessage{MerchantName: "m", Key: "k", KeyType: "EVP"}, nil)
+	require.NoError(t, err)
+	node := PixBizNode(built)
 	assert.Equal(t, "biz", node.Tag)
 	assert.Equal(t, "payment_info", node.Attrs["native_flow_name"])
 	assert.Nil(t, node.Content)

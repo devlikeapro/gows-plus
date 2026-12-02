@@ -35,6 +35,12 @@ type PixMessage struct {
 	Key          string
 	KeyType      string
 	ReferenceID  string
+
+	// Charge (optional): Amount > 0 sends a "review and pay" card instead
+	Amount      int64 // cents
+	Code        string
+	Items       []PixItem
+	Description string
 }
 
 type pixAmount struct {
@@ -137,6 +143,11 @@ func BuildPixMessage(pix PixMessage, contextInfo *waE2E.ContextInfo) (*waE2E.Mes
 		return nil, fmt.Errorf("%w: referenceId must be 1-25 letters and digits, got '%s'", ErrInvalidPix, referenceID)
 	}
 
+	if pix.isCharge() {
+		static := pixStaticCode{MerchantName: merchantName, Key: key, KeyType: keyType}
+		return buildPixCharge(pix, static, referenceID, contextInfo)
+	}
+
 	zero := pixAmount{Value: 0, Offset: 100}
 	params := pixButtonParams{
 		Currency:    pixCurrency,
@@ -189,16 +200,29 @@ func BuildPixMessage(pix PixMessage, contextInfo *waE2E.ContextInfo) (*waE2E.Mes
 	return &waE2E.Message{InteractiveMessage: interactive}, nil
 }
 
-// IsPixMessage reports whether msg is a native flow "payment_info" message
-func IsPixMessage(msg *waE2E.Message) bool {
+func pixButtonOf(msg *waE2E.Message) string {
 	buttons := msg.GetInteractiveMessage().GetNativeFlowMessage().GetButtons()
-	return len(buttons) > 0 && buttons[0].GetName() == pixButtonName
+	if len(buttons) == 0 {
+		return ""
+	}
+	return buttons[0].GetName()
 }
 
-// PixBizNode is the stanza node required for clients to render a "payment_info" message
-func PixBizNode() waBinary.Node {
+// IsPixMessage reports whether msg is a PIX key ("payment_info") or charge ("review_and_pay") message
+func IsPixMessage(msg *waE2E.Message) bool {
+	name := pixButtonOf(msg)
+	return name == pixButtonName || name == pixChargeButtonName
+}
+
+// PixBizNode is the stanza node required for clients to render a PIX message
+func PixBizNode(msg *waE2E.Message) waBinary.Node {
+	flow := pixButtonName
+	if pixButtonOf(msg) == pixChargeButtonName {
+		// "review_and_pay" is refused by the server (479), the charge card renders as an order
+		flow = pixChargeBizName
+	}
 	return waBinary.Node{
 		Tag:   "biz",
-		Attrs: waBinary.Attrs{"native_flow_name": pixButtonName},
+		Attrs: waBinary.Attrs{"native_flow_name": flow},
 	}
 }

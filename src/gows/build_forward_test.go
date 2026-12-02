@@ -271,3 +271,14 @@ func TestBuildForwardedMessage_RefusesOtherInteractive(t *testing.T) {
 	assert.ErrorIs(t, err, ErrCannotForward)
 	assert.Nil(t, out)
 }
+
+func TestBuildForwardedMessage_PixCharge(t *testing.T) {
+	built, err := BuildPixMessage(PixMessage{MerchantName: "m", Key: "k", KeyType: "EVP", Amount: 100}, nil)
+	require.NoError(t, err)
+
+	out, err := BuildForwardedMessage(incoming(built), nil, false)
+
+	require.NoError(t, err)
+	assert.True(t, IsPixMessage(out))
+	assert.True(t, out.InteractiveMessage.GetContextInfo().GetIsForwarded())
+}
