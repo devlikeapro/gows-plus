@@ -59,4 +59,4 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260817212433-ac3dfec99bb1 // indirect
 )
 
-replace go.mau.fi/whatsmeow => github.com/devlikeapro/whatsmeow v0.0.0-20261126022216-f57d2543fd77 // branch: fork-main-2026-11-24
+replace go.mau.fi/whatsmeow => github.com/devlikeapro/whatsmeow v0.0.0-20261202034504-0ceff98a675e // branch: fork-main-2026-11-24
