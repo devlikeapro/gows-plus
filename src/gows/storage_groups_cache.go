@@ -91,12 +91,13 @@ func (g *GroupCacheStorage) fetchGroupsUnlocked() error {
 	// Upsert first, remove stale groups after - a failed refresh must not wipe the cache
 	fetched := make(map[types.JID]bool, len(groups))
 	for _, group := range groups {
+		// Still fetched - keep the stored copy even if this upsert fails
+		fetched[group.JID] = true
 		err = g.UpsertOneGroup(group)
 		if err != nil {
 			// One bad row must not fail the whole refresh
 			g.log.Warnf("Error upserting group %s: %v", group.JID, err)
 		}
-		fetched[group.JID] = true
 	}
 	for _, group := range existing {
 		if fetched[group.JID] {
