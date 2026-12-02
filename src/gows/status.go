@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/samber/lo"
-	"github.com/samber/lo/mutable"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
@@ -25,19 +24,26 @@ func (gows *GoWS) SendStatusMessage(ctx context.Context, to types.JID, msg *waE2
 		if err != nil {
 			return nil, err
 		}
-		// so we have ownId first
-		mutable.Reverse(allParticipants)
 	}
 
-	// Filter out only the right participants
-	validParticipants := lo.Filter(allParticipants, func(p types.JID, _ int) bool {
+	pns := lo.Filter(allParticipants, func(p types.JID, _ int) bool {
 		return p.Server == types.DefaultUserServer
 	})
+	lids, err := gows.Store.LIDs.GetManyLIDsForPNs(ctx, lo.Map(pns, func(p types.JID, _ int) types.JID {
+		return p.ToNonAD()
+	}))
+	if err != nil {
+		return nil, fmt.Errorf("failed to get LIDs for status participants: %w", err)
+	}
+	validParticipants := statusRecipients(allParticipants, lids, gows.Store.GetJID(), gows.Store.GetLID())
+	if len(validParticipants) == 0 {
+		return nil, errors.New("no status recipients")
+	}
 
 	participantsBatchSize := statusParticipantsBatchSize
 	if len(extra.Participants) > 0 {
 		// If participants are provided, use the batch size of the participants
-		participantsBatchSize = len(extra.Participants)
+		participantsBatchSize = len(validParticipants)
 	}
 
 	batches := lo.Chunk(validParticipants, participantsBatchSize)
@@ -46,14 +52,18 @@ func (gows *GoWS) SendStatusMessage(ctx context.Context, to types.JID, msg *waE2
 	}
 
 	errs := make([]error, 0)
-	ignored := len(allParticipants) - len(validParticipants)
+	lidCount := lo.CountBy(validParticipants, func(p types.JID) bool {
+		return p.Server == types.HiddenUserServer
+	})
 	gows.Log.Infof(
-		"Sending status message (%s) in %d batches - %d participants in total, %d per batch, %d ignored",
+		"Sending status message (%s) in %d batches - %d participants in total (%d lid, %d pn), %d per batch, %d given",
 		extra.ID,
 		len(batches),
 		len(validParticipants),
+		lidCount,
+		len(validParticipants)-lidCount,
 		participantsBatchSize,
-		ignored,
+		len(allParticipants),
 	)
 	for index, participants := range batches {
 		batchExtra := extra
@@ -81,6 +91,39 @@ func (gows *GoWS) SendStatusMessage(ctx context.Context, to types.JID, msg *waE2
 		Timestamp: time.Now(),
 	}
 	return result, nil
+}
+
+// statusRecipients builds the status fanout list: user JIDs as LIDs when the mapping is known,
+// own account first (so own devices are always in the first batch), no duplicates.
+func statusRecipients(participants []types.JID, lids map[types.JID]types.JID, ownPN, ownLID types.JID) []types.JID {
+	own := ownLID.ToNonAD()
+	if own.IsEmpty() {
+		own = ownPN.ToNonAD()
+	}
+	if own.IsEmpty() {
+		return nil
+	}
+	isOwn := func(jid types.JID) bool {
+		return jid.User == ownPN.User || jid.User == ownLID.User
+	}
+
+	result := []types.JID{own}
+	seen := map[types.JID]bool{own: true}
+	for _, p := range participants {
+		jid := p.ToNonAD()
+		if jid.Server != types.DefaultUserServer && jid.Server != types.HiddenUserServer {
+			continue
+		}
+		if lid, ok := lids[jid]; ok && !lid.IsEmpty() {
+			jid = lid.ToNonAD()
+		}
+		if isOwn(jid) || seen[jid] {
+			continue
+		}
+		seen[jid] = true
+		result = append(result, jid)
+	}
+	return result
 }
 
 // PopulateContextInfoWithReshareStatus sets whether contacts can reshare the status
