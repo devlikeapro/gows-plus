@@ -3,7 +3,9 @@ package gows
 import (
 	"context"
 
+	"github.com/samber/lo"
 	waBinary "go.mau.fi/whatsmeow/binary"
+	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/types"
 )
 
@@ -116,4 +118,23 @@ func (gows *GoWS) ResolveLidByPN(ctx context.Context, pn types.JID) (types.JID, 
 		return types.EmptyJID, nil
 	}
 	return gows.Store.LIDs.GetLIDForPN(ctx, pn)
+}
+
+// lidLookupBatchSize limits how many phone numbers go into one GetManyLIDsForPNs call.
+// On SQLite it binds one variable per number, and SQLite allows 32766 per query.
+const lidLookupBatchSize = 5000
+
+// getLIDsForPNs returns the known LIDs for any number of phone numbers.
+func getLIDsForPNs(ctx context.Context, lids store.LIDStore, pns []types.JID) (map[types.JID]types.JID, error) {
+	result := make(map[types.JID]types.JID, len(pns))
+	for _, batch := range lo.Chunk(pns, lidLookupBatchSize) {
+		found, err := lids.GetManyLIDsForPNs(ctx, batch)
+		if err != nil {
+			return nil, err
+		}
+		for pn, lid := range found {
+			result[pn] = lid
+		}
+	}
+	return result, nil
 }

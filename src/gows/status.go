@@ -29,7 +29,7 @@ func (gows *GoWS) SendStatusMessage(ctx context.Context, to types.JID, msg *waE2
 	pns := lo.Filter(allParticipants, func(p types.JID, _ int) bool {
 		return p.Server == types.DefaultUserServer
 	})
-	lids, err := gows.Store.LIDs.GetManyLIDsForPNs(ctx, lo.Map(pns, func(p types.JID, _ int) types.JID {
+	lids, err := getLIDsForPNs(ctx, gows.Store.LIDs, lo.Map(pns, func(p types.JID, _ int) types.JID {
 		return p.ToNonAD()
 	}))
 	if err != nil {
