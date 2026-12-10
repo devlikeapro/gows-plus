@@ -65,7 +65,8 @@ func (s *Server) GetNewsletterInfo(ctx context.Context, req *__.NewsletterInfoRe
 	id := req.GetId()
 	var resp *types.NewsletterMetadata
 	if gows.HasNewsletterSuffix(id) {
-		jid, err := types.ParseJID(id)
+		var jid types.JID
+		jid, err = types.ParseJID(id)
 		if err != nil {
 			return nil, err
 		}
@@ -75,6 +76,9 @@ func (s *Server) GetNewsletterInfo(ctx context.Context, req *__.NewsletterInfoRe
 	}
 	if err != nil {
 		return nil, err
+	}
+	if resp == nil {
+		return nil, fmt.Errorf("newsletter %s: no metadata returned", id)
 	}
 	return toNewsletter(resp), nil
 }
