@@ -56,8 +56,8 @@ func (gows *GoWS) downloadAnyMedia(ctx context.Context, msg *waE2E.Message, down
 	}
 }
 
-// DownloadAnyMediaWithRetry wraps DownloadAnyMedia and, on HTTP 403/404/410 or a CDN
-// hash mismatch (ErrInvalidMediaEncSHA256), requests the sender's phone to
+// DownloadAnyMediaWithRetry wraps DownloadAnyMedia and, on HTTP 403/404/410, a CDN
+// hash mismatch (ErrInvalidMediaEncSHA256) or a media HMAC mismatch, requests the sender's phone to
 // re-upload the media via whatsmeow's media-retry protocol.
 // On a successful retry the fresh DirectPath is used for a second download attempt.
 //
@@ -67,6 +67,8 @@ func (gows *GoWS) downloadAnyMedia(ctx context.Context, msg *waE2E.Message, down
 // CDN object at the message's directPath has been replaced with a different upload
 // (e.g. a forwarded image whose original CDN slot was recycled).  The phone
 // re-uploads and returns a fresh path — same recovery path as the 403 case.
+// ErrInvalidMediaHMAC means the upload was encrypted for another media type
+// (e.g. a document reusing an earlier image upload); the re-upload fixes the keys.
 func (gows *GoWS) DownloadAnyMediaWithRetry(
 	ctx context.Context,
 	msg *waE2E.Message,
@@ -95,7 +97,8 @@ func (gows *GoWS) DownloadAnyMediaWithRetry(
 	retriable := errors.Is(err, whatsmeow.ErrMediaDownloadFailedWith403) ||
 		errors.Is(err, whatsmeow.ErrMediaDownloadFailedWith404) ||
 		errors.Is(err, whatsmeow.ErrMediaDownloadFailedWith410) ||
-		errors.Is(err, whatsmeow.ErrInvalidMediaEncSHA256)
+		errors.Is(err, whatsmeow.ErrInvalidMediaEncSHA256) ||
+		errors.Is(err, whatsmeow.ErrInvalidMediaHMAC)
 	if !retriable {
 		return data, err
 	}
