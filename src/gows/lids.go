@@ -2,8 +2,11 @@ package gows
 
 import (
 	"context"
+	"maps"
 
+	"github.com/samber/lo"
 	waBinary "go.mau.fi/whatsmeow/binary"
+	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/types"
 )
 
@@ -116,4 +119,20 @@ func (gows *GoWS) ResolveLidByPN(ctx context.Context, pn types.JID) (types.JID, 
 		return types.EmptyJID, nil
 	}
 	return gows.Store.LIDs.GetLIDForPN(ctx, pn)
+}
+
+// lidLookupBatchSize keeps one IN (...) query below the bind variable limits (SQLite 32766, Postgres 65535)
+const lidLookupBatchSize = 5000
+
+// getManyLIDsForPNs is GetManyLIDsForPNs for any number of phone numbers, queried in batches.
+func getManyLIDsForPNs(ctx context.Context, lids store.LIDStore, pns []types.JID) (map[types.JID]types.JID, error) {
+	result := make(map[types.JID]types.JID, len(pns))
+	for _, batch := range lo.Chunk(pns, lidLookupBatchSize) {
+		found, err := lids.GetManyLIDsForPNs(ctx, batch)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(result, found)
+	}
+	return result, nil
 }
