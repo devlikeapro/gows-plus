@@ -22,6 +22,16 @@ func IsNewsletter(jid types.JID) bool {
 	return jid.Server == types.NewsletterServer
 }
 
+// GetNewsletterInfoAsGuest gets the info of a newsletter the session does not follow.
+func (gows *GoWS) GetNewsletterInfoAsGuest(ctx context.Context, jid types.JID) (*types.NewsletterMetadata, error) {
+	input := map[string]any{
+		"key":       jid.String(),
+		"type":      types.NewsletterKeyTypeJID,
+		"view_role": "GUEST",
+	}
+	return gows.int.GetNewsletterInfo(ctx, input, false)
+}
+
 type GetNewsletterMessagesByInviteParams struct {
 	Count int
 }

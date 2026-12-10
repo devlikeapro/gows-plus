@@ -71,6 +71,11 @@ func (s *Server) GetNewsletterInfo(ctx context.Context, req *__.NewsletterInfoRe
 			return nil, err
 		}
 		resp, err = cli.GetNewsletterInfo(ctx, jid)
+		// Not followed - 405 Not Allowed
+		var gqlErr types.GraphQLError
+		if errors.As(err, &gqlErr) && gqlErr.Extensions.ErrorCode == 405 {
+			resp, err = cli.GetNewsletterInfoAsGuest(ctx, jid)
+		}
 	} else {
 		resp, err = cli.GetNewsletterInfoWithInvite(ctx, id)
 	}
