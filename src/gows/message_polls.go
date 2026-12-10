@@ -47,6 +47,30 @@ func (gows *GoWS) BuildPollCreationV3(name string, optionNames []string, selecta
 	}
 }
 
+// PollCreationOf returns the poll of a poll creation message, whichever version carries it.
+func PollCreationOf(msg *waE2E.Message) *waE2E.PollCreationMessage {
+	if p := msg.GetPollCreationMessage(); p != nil {
+		return p
+	}
+	if p := msg.GetPollCreationMessageV2(); p != nil {
+		return p
+	}
+	if p := msg.GetPollCreationMessageV3(); p != nil {
+		return p
+	}
+	// v4 is a wrapper around another poll version
+	if inner := msg.GetPollCreationMessageV4().GetMessage(); inner != nil {
+		return PollCreationOf(inner)
+	}
+	if p := msg.GetPollCreationMessageV5(); p != nil {
+		return p
+	}
+	if p := msg.GetPollCreationMessageV6(); p != nil {
+		return p
+	}
+	return nil
+}
+
 func (gows *GoWS) extractPollVotes(ctx context.Context, msg *events.Message) (*[]string, error) {
 	// poll vote has hash inside selected options
 	// we need to decrypt it, find the original message,
@@ -62,11 +86,9 @@ func (gows *GoWS) extractPollVotes(ctx context.Context, msg *events.Message) (*[
 		return nil, err
 	}
 
-	// Creation message - either v1 or v3
-	creationMessage := storedMessage.Message.Message
-	pollCreationMessage := creationMessage.GetPollCreationMessageV3()
+	pollCreationMessage := PollCreationOf(storedMessage.Message.Message)
 	if pollCreationMessage == nil {
-		pollCreationMessage = creationMessage.GetPollCreationMessage()
+		return nil, fmt.Errorf("stored message %s is not a poll creation", pollUpdate.GetPollCreationMessageKey().GetID())
 	}
 
 	// Get options-hashes

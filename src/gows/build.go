@@ -257,12 +257,6 @@ var ErrCannotForward = errors.New("this message type cannot be forwarded")
 
 var ErrCannotForwardPoll = errors.New("a poll cannot be forwarded")
 
-func isPollCreation(msg *waE2E.Message) bool {
-	return msg.GetPollCreationMessage() != nil ||
-		msg.GetPollCreationMessageV2() != nil ||
-		msg.GetPollCreationMessageV3() != nil
-}
-
 // BuildForwardedMessage builds a forwarded copy of original (media keys reused, not re-uploaded).
 // base is mutated and becomes the ContextInfo of the result; the original's quote and mentions are dropped.
 func BuildForwardedMessage(original *events.Message, base *waE2E.ContextInfo, force bool) (*waE2E.Message, error) {
@@ -270,7 +264,7 @@ func BuildForwardedMessage(original *events.Message, base *waE2E.ContextInfo, fo
 		return nil, ErrCannotForward
 	}
 	// Polls can't be forwarded - the votes' secret belongs to the original
-	if isPollCreation(original.Message) {
+	if PollCreationOf(original.Message) != nil {
 		return nil, ErrCannotForwardPoll
 	}
 	// original.Message is already unwrapped by whatsmeow (view-once, ephemeral, etc)
