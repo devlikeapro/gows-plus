@@ -133,6 +133,9 @@ func (s *Server) SendMessage(ctx context.Context, req *__.MessageRequest) (*__.M
 		if err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "failed to forward message '%s': %v", fwd.GetMessageId(), err)
 		}
+		if gows.IsPixMessage(message) {
+			extra.AdditionalNodes = &[]waBinary.Node{gows.PixBizNode(message)}
+		}
 	} else if req.GetPollVote() != nil {
 		vote := req.PollVote
 		if vote.Options == nil {
@@ -283,6 +286,42 @@ func (s *Server) SendMessage(ctx context.Context, req *__.MessageRequest) (*__.M
 		}
 		extra.AdditionalNodes = &[]waBinary.Node{node}
 
+	} else if req.GetPixKey() != nil {
+		// PIX Key Message
+		pix := gows.PixKeyMessage{
+			MerchantName: req.PixKey.MerchantName,
+			Key:          req.PixKey.Key,
+			KeyType:      req.PixKey.KeyType,
+			ReferenceID:  req.PixKey.ReferenceId,
+		}
+		message, err = gows.BuildPixKeyMessage(pix, contextInfo)
+		if err != nil {
+			return nil, pixError(err)
+		}
+		extra.AdditionalNodes = &[]waBinary.Node{gows.PixBizNode(message)}
+	} else if req.GetPixCharge() != nil {
+		// PIX Charge Message
+		pix := gows.PixChargeMessage{
+			MerchantName: req.PixCharge.MerchantName,
+			Key:          req.PixCharge.Key,
+			KeyType:      req.PixCharge.KeyType,
+			ReferenceID:  req.PixCharge.ReferenceId,
+			Amount:       req.PixCharge.Amount,
+			Code:         req.PixCharge.Code,
+			Description:  req.PixCharge.Description,
+		}
+		for _, item := range req.PixCharge.GetItems() {
+			pix.Items = append(pix.Items, gows.PixChargeItem{
+				Name:     item.GetName(),
+				Amount:   item.GetAmount(),
+				Quantity: item.GetQuantity(),
+			})
+		}
+		message, err = gows.BuildPixChargeMessage(pix, contextInfo)
+		if err != nil {
+			return nil, pixError(err)
+		}
+		extra.AdditionalNodes = &[]waBinary.Node{gows.PixBizNode(message)}
 	} else if req.Location != nil {
 		// Location Message
 		locationMessage := &waE2E.LocationMessage{
@@ -591,6 +630,14 @@ func (s *Server) SendMessage(ctx context.Context, req *__.MessageRequest) (*__.M
 		Message:   data,
 	}
 	return &msg, nil
+}
+
+// pixError turns invalid PIX fields into InvalidArgument, the caller's mistake
+func pixError(err error) error {
+	if errors.Is(err, gows.ErrInvalidPix) {
+		return status.Error(codes.InvalidArgument, err.Error())
+	}
+	return err
 }
 
 func (s *Server) SendReaction(ctx context.Context, req *__.MessageReaction) (*__.MessageResponse, error) {

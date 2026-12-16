@@ -280,7 +280,12 @@ func BuildForwardedMessage(original *events.Message, base *waE2E.ContextInfo, fo
 		content.Conversation = nil
 	}
 
-	score := ExtractContextInfo(content).GetForwardingScore()
+	isInteractiveMessage := IsPixMessage(content)
+	current := ExtractContextInfo(content)
+	if isInteractiveMessage {
+		current = content.InteractiveMessage.GetContextInfo()
+	}
+	score := current.GetForwardingScore()
 	// Own messages are not marked as forwarded (like official clients) unless forced
 	if !original.Info.IsFromMe || force {
 		score++
@@ -294,7 +299,9 @@ func BuildForwardedMessage(original *events.Message, base *waE2E.ContextInfo, fo
 		info.IsForwarded = proto.Bool(true)
 		info.ForwardingScore = proto.Uint32(score)
 	}
-	if !SetContextInfo(content, info) {
+	if isInteractiveMessage {
+		content.InteractiveMessage.ContextInfo = info
+	} else if !SetContextInfo(content, info) {
 		return nil, ErrCannotForward
 	}
 	return content, nil
