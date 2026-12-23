@@ -1,4 +1,4 @@
-MEOW_BRANCH ?= fork-main-2026-11-24
+MEOW_BRANCH ?= fork-main-2026-12-22
 
 all: clean build-proto test build
 
