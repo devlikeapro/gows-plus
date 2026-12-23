@@ -79,6 +79,7 @@ service MessageService {
   rpc StartSession(StartSessionRequest) returns (Empty);
   rpc StopSession(Session) returns (Empty);
   rpc GetSessionState(Session) returns (SessionStateResponse);
+  rpc GetStatusPrivacy(Session) returns (JsonList); // read-only: who receives my status (contacts | whitelist | blacklist)
   rpc RequestCode(PairCodeRequest) returns (PairCodeResponse);
   rpc SubmitPasskeyResponse(PasskeyResponseRequest) returns (Empty);
   rpc ConfirmPasskey(Session) returns (Empty);
