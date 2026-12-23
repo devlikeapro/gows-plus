@@ -410,6 +410,7 @@ func BuildSession(
 	client.AutomaticMessageRerequestFromPhone = true
 	client.EmitAppStateEventsOnFullSync = true
 	client.InitialAutoReconnect = true
+	client.SendReportingTokens = true
 
 	retryEventsCache := ttlcache.New[types.MessageID, *events.MediaRetry](
 		ttlcache.WithTTL[types.MessageID, *events.MediaRetry](24 * time.Hour),
