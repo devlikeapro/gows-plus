@@ -17,6 +17,8 @@ type Storage struct {
 	LabelAssociations    LabelAssociationStorage
 	GroupMemberLabels    GroupMemberLabelStorage
 	Lidmap               LidmapStorage
+	ScheduledMessages    ScheduledMessageStorage
+	ScheduledReveals     ScheduledRevealStorage
 }
 
 type MessageStorage interface {
@@ -79,6 +81,22 @@ type GroupMemberLabelStorage interface {
 	GetGroupMemberLabel(group types.JID, member types.JID) (*GroupMemberLabel, error)
 	DeleteGroupMemberLabel(group types.JID, member types.JID) error
 	DeleteGroupMemberLabels(group types.JID) error
+}
+
+type ScheduledMessageStorage interface {
+	UpsertScheduledMessage(msg *StoredMessage) error
+	GetScheduledMessage(id types.MessageID) (*StoredMessage, error)
+	GetScheduledMessageByRevealKeyID(revealKeyID string) (*StoredMessage, error)
+	// DeleteScheduledMessage returns false if it's deleted already
+	DeleteScheduledMessage(id types.MessageID) (bool, error)
+	DeleteScheduledMessagesBefore(before time.Time) error
+}
+
+type ScheduledRevealStorage interface {
+	UpsertScheduledReveal(reveal *ScheduledReveal) error
+	GetScheduledReveal(revealKeyID string) (*ScheduledReveal, error)
+	DeleteScheduledReveal(revealKeyID string) error
+	DeleteScheduledRevealsBefore(before time.Time) error
 }
 
 type LidmapStorage interface {

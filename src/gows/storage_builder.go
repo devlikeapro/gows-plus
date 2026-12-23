@@ -79,5 +79,7 @@ func BuildStorage(container *sqlstorage.GContainer, gows *GoWS, cfg StorageConfi
 	}
 
 	st.Lidmap = container.NewLidmapStorage()
+	st.ScheduledMessages = container.NewScheduledMessageStorage()
+	st.ScheduledReveals = container.NewScheduledRevealStorage()
 	return st
 }

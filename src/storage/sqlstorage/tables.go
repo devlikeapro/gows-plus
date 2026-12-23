@@ -122,3 +122,37 @@ var GroupMemberLabelsTable = Table{
 	// Last write wins - changes can arrive out of order (live message vs history sync)
 	UpdateOnConflictWhere: "EXCLUDED.timestamp >= gows_group_member_labels.timestamp",
 }
+
+var ScheduledMessagesTable = Table{
+	Name: "gows_scheduled_messages",
+	Columns: []string{
+		"id",
+		"reveal_key_id",
+		"created_at",
+		"data",
+	},
+	DataField: "data",
+	OnConflict: []string{
+		"id",
+	},
+	UpdateOnConflict: []string{
+		"reveal_key_id",
+		"data",
+	},
+}
+
+var ScheduledRevealsTable = Table{
+	Name: "gows_scheduled_reveals",
+	Columns: []string{
+		"id",
+		"created_at",
+		"data",
+	},
+	DataField: "data",
+	OnConflict: []string{
+		"id",
+	},
+	UpdateOnConflict: []string{
+		"data",
+	},
+}

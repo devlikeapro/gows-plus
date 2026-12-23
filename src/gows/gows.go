@@ -10,6 +10,7 @@ import (
 
 	"github.com/devlikeapro/gows/storage"
 	"github.com/devlikeapro/gows/storage/sqlstorage"
+	"github.com/go-co-op/gocron/v2"
 	_ "github.com/jackc/pgx/v5" // Import the Postgres driver
 	"github.com/jellydator/ttlcache/v3"
 	_ "github.com/mattn/go-sqlite3" // Import the SQLite driver
@@ -48,6 +49,8 @@ type GoWS struct {
 	// (connect and the FetchReachoutTimelock RPC bypass it).
 	timelockFetchMu   sync.Mutex
 	timelockFetchLast time.Time
+	// cron runs the periodic jobs
+	cron gocron.Scheduler
 }
 
 func (gows *GoWS) reissueEvent(event interface{}) {
@@ -180,6 +183,7 @@ func (gows *GoWS) Start() error {
 	gows.cappingPollerOnce.Do(func() {
 		go gows.pollMessageCapping()
 	})
+	gows.cron.Start()
 
 	// Not connected, listen for QR code events
 	if gows.Store.ID == nil {
@@ -361,6 +365,14 @@ func (gows *GoWS) Stop() {
 	if gows.mediaRetryEvents != nil {
 		gows.mediaRetryEvents.Stop()
 	}
+	// The second shutdown hangs, skip it if the session is stopped already
+	if gows.cron != nil && gows.Context.Err() == nil {
+		// Waits for the running jobs, they need the storage
+		err := gows.cron.Shutdown()
+		if err != nil {
+			gows.Log.Errorf("Error stopping cron: %v", err)
+		}
+	}
 	if gows.container != nil {
 		err := gows.container.Close()
 		if err != nil {
@@ -435,6 +447,7 @@ func BuildSession(
 		sync.Once{},
 		sync.Mutex{},
 		time.Time{},
+		nil,
 	}
 	gows.Storage = BuildStorage(container, gows, storageCfg)
 	gows.storageEventHandler = &StorageEventHandler{
@@ -445,6 +458,17 @@ func BuildSession(
 	}
 	gows.GetMessageForRetry = gows.storageEventHandler.GetMessageForRetry
 	gows.BackgroundEventCtx = gows.Context
+
+	gows.cron, err = gows.BuildCron()
+	if err != nil {
+		gows.Stop()
+		return nil, err
+	}
+	err = gows.AttachScheduledMessageCleanupJobs()
+	if err != nil {
+		gows.Stop()
+		return nil, err
+	}
 	return gows, nil
 }
 

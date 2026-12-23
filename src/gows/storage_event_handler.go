@@ -155,6 +155,18 @@ func (st *StorageEventHandler) processEvent(event interface{}) {
 		}
 		st.handleSaveMessage(msg, &status)
 		st.handleMessageEvent(msg)
+	case *events.ScheduledMessageReveal:
+		reveal := event.(*events.ScheduledMessageReveal)
+		if st.shouldIgnoreJID(reveal.ChatJID) {
+			return
+		}
+		st.handleScheduledMessageReveal(reveal)
+	case *events.ScheduledMessagePost:
+		post := event.(*events.ScheduledMessagePost)
+		if st.shouldIgnoreJID(post.ChatJID) {
+			return
+		}
+		st.handleScheduledMessagePost(post)
 	case *events.Receipt:
 		receipt := event.(*events.Receipt)
 		if st.shouldIgnoreJID(receipt.Chat) {
@@ -250,6 +262,19 @@ func (st *StorageEventHandler) handleMessageEvent(event *events.Message) {
 		return
 	}
 
+	// Scheduled message - waits for its reveal
+	if IsScheduledMessage(event.Message) {
+		st.handleScheduledMessage(event)
+		return
+	}
+
+	// Scheduled message - cancelled
+	isUnschedule := protocolMessage != nil && protocolMessage.GetType() == waE2E.ProtocolMessage_MESSAGE_UNSCHEDULE
+	if isUnschedule {
+		st.handleScheduledMessageCancel(event, protocolMessage.GetKey().GetID())
+		return
+	}
+
 	// Group member tag - changed
 	memberLabel := protocolMessage.GetMemberLabel()
 	isMemberLabel := protocolMessage != nil &&
@@ -297,6 +322,133 @@ func (st *StorageEventHandler) handleMessageEvent(event *events.Message) {
 		// Do not return - we still need to handle the message
 		// return
 	}
+}
+
+func (st *StorageEventHandler) handleScheduledMessage(event *events.Message) {
+	keyID := event.Message.GetConditionalRevealMessage().GetRevealKeyID()
+	if keyID == "" {
+		st.log.Warnf("Scheduled message %v without a reveal key id, ignoring", event.Info.ID)
+		return
+	}
+	err := st.storage.ScheduledMessages.UpsertScheduledMessage(&storage.StoredMessage{Message: event})
+	if err != nil {
+		st.log.Errorf("Error storing scheduled message %v: %v", event.Info.ID, err)
+		return
+	}
+	st.revealScheduledMessage(keyID)
+}
+
+func (st *StorageEventHandler) handleScheduledMessageReveal(event *events.ScheduledMessageReveal) {
+	if st.gows.isOwnJID(event.SenderJID) {
+		// Own messages come with the key and wait for the post event
+		return
+	}
+	st.saveScheduledReveal(&storage.ScheduledReveal{
+		RevealKeyID: event.RevealKeyID,
+		RevealKey:   event.RevealKey,
+		ScheduledAt: event.ScheduledTimestamp.Time,
+	})
+}
+
+// handleScheduledMessagePost handles the delivery result of an own scheduled message
+func (st *StorageEventHandler) handleScheduledMessagePost(event *events.ScheduledMessagePost) {
+	if event.Status != scheduledMessagePostSuccess {
+		st.log.Warnf("Scheduled message in %v was not sent, status: %v", event.ChatJID, event.Status)
+		return
+	}
+	st.saveScheduledReveal(&storage.ScheduledReveal{RevealKeyID: event.RevealKeyID})
+}
+
+func (st *StorageEventHandler) saveScheduledReveal(reveal *storage.ScheduledReveal) {
+	err := st.storage.ScheduledReveals.UpsertScheduledReveal(reveal)
+	if err != nil {
+		st.log.Errorf("Error storing scheduled message reveal %v: %v", reveal.RevealKeyID, err)
+		return
+	}
+	st.revealScheduledMessage(reveal.RevealKeyID)
+}
+
+func (st *StorageEventHandler) handleScheduledMessageCancel(event *events.Message, id types.MessageID) {
+	scheduled, err := st.storage.ScheduledMessages.GetScheduledMessage(id)
+	if errors.Is(err, storage.ErrNotFound) {
+		return
+	}
+	if err != nil {
+		st.log.Errorf("Error getting scheduled message %v: %v", id, err)
+		return
+	}
+	// Only the sender can cancel it
+	info := scheduled.Info
+	if info.Chat.ToNonAD() != event.Info.Chat.ToNonAD() || info.Sender.ToNonAD() != event.Info.Sender.ToNonAD() {
+		return
+	}
+	deleted, err := st.storage.ScheduledMessages.DeleteScheduledMessage(id)
+	if err != nil {
+		st.log.Errorf("Error deleting scheduled message %v: %v", id, err)
+		return
+	}
+	if !deleted {
+		// Already revealed, keep the real message
+		return
+	}
+	err = st.storage.Messages.DeleteMessage(id)
+	if err != nil {
+		st.log.Errorf("Error deleting message %v: %v", id, err)
+	}
+}
+
+// revealScheduledMessage sends the decrypted message once both the message and its reveal are stored
+func (st *StorageEventHandler) revealScheduledMessage(keyID string) {
+	scheduled, err := st.storage.ScheduledMessages.GetScheduledMessageByRevealKeyID(keyID)
+	if errors.Is(err, storage.ErrNotFound) {
+		return
+	}
+	if err != nil {
+		st.log.Errorf("Error getting scheduled message for reveal key %v: %v", keyID, err)
+		return
+	}
+	reveal, err := st.storage.ScheduledReveals.GetScheduledReveal(keyID)
+	if errors.Is(err, storage.ErrNotFound) {
+		return
+	}
+	if err != nil {
+		st.log.Errorf("Error getting scheduled message reveal %v: %v", keyID, err)
+		return
+	}
+
+	info := scheduled.Info
+	key := reveal.RevealKey
+	scheduledAt := reveal.ScheduledAt
+	if info.IsFromMe {
+		meta := info.MsgMetaInfo.ScheduledMessage
+		if meta == nil {
+			st.log.Warnf("Own scheduled message %v without a reveal key, ignoring", info.ID)
+			return
+		}
+		key = meta.RevealKey
+		scheduledAt = meta.ScheduledTimestamp
+	}
+	revealed, err := BuildRevealedMessage(scheduled.Message, key, scheduledAt)
+	if err != nil {
+		st.log.Errorf("Error revealing scheduled message %v: %v", info.ID, err)
+		return
+	}
+
+	// The message and its reveal can come at the same time, only the one who deletes it sends it
+	deleted, err := st.storage.ScheduledMessages.DeleteScheduledMessage(info.ID)
+	if err != nil {
+		st.log.Errorf("Error deleting scheduled message %v: %v", info.ID, err)
+		return
+	}
+	if !deleted {
+		return
+	}
+	err = st.storage.ScheduledReveals.DeleteScheduledReveal(keyID)
+	if err != nil {
+		st.log.Errorf("Error deleting scheduled message reveal %v: %v", keyID, err)
+	}
+	st.gows.int.StoreMessageSecret(st.gows.Context, &revealed.Info, revealed.RawMessage)
+	st.gows.handleEvent(revealed)
 }
 
 func (st *StorageEventHandler) handleReceipt(event *events.Receipt) {
@@ -378,6 +530,9 @@ func (st *StorageEventHandler) saveHistoryForOneChat(conv *waHistorySync.Convers
 		}
 
 		st.handleSaveMessage(msg, &status)
+		if IsScheduledMessage(msg.Message) {
+			st.handleScheduledMessage(msg)
+		}
 	}
 	st.log.Debugf("Saved %v messages in %v", len(conv.GetMessages()), chatJID)
 

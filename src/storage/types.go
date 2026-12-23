@@ -119,3 +119,10 @@ type GroupMemberLabel struct {
 }
 
 var ErrEmptyGroupMember = errors.New("group member label without a member")
+
+// ScheduledReveal means the scheduled message can be shown now
+type ScheduledReveal struct {
+	RevealKeyID string    `json:"revealKeyId"`
+	RevealKey   []byte    `json:"revealKey,omitempty"` // empty for own messages, they come with the key
+	ScheduledAt time.Time `json:"scheduledAt"`
+}

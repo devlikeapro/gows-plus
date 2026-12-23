@@ -136,3 +136,11 @@ func getManyLIDsForPNs(ctx context.Context, lids store.LIDStore, pns []types.JID
 	}
 	return result, nil
 }
+
+func (gows *GoWS) isOwnJID(jid types.JID) bool {
+	if jid.IsEmpty() {
+		return false
+	}
+	jid = jid.ToNonAD()
+	return jid == gows.Store.GetJID().ToNonAD() || jid == gows.Store.GetLID().ToNonAD()
+}
