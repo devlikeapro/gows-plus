@@ -273,9 +273,9 @@ func (s *Server) SetGroupMemberShareHistoryMode(ctx context.Context, req *__.Jid
 	if err != nil {
 		return nil, err
 	}
-	mode := types.GroupMemberShareHistoryModeAdmin
+	mode := types.GroupMemberShareGroupHistoryModeAdmin
 	if req.GetValue() {
-		mode = types.GroupMemberShareHistoryModeAllMember
+		mode = types.GroupMemberShareGroupHistoryModeAllMember
 	}
 	err = cli.SetGroupMemberShareHistoryMode(ctx, jid, mode)
 	if err != nil {
