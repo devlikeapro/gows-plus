@@ -475,6 +475,9 @@ message MessageRequest {
 
   // PIX charge card with a native "Copy PIX code" button
   PixChargeMessage pixCharge = 23;
+
+  // Native @all mention, the text must contain "@all"
+  bool mentionAll = 24;
 }
 
 message PixKeyMessage {

@@ -164,6 +164,14 @@ func (gows *GoWS) PopulateContextInfoWithMentions(info *waE2E.ContextInfo, menti
 	return info
 }
 
+func (gows *GoWS) PopulateContextInfoWithMentionAll(info *waE2E.ContextInfo) *waE2E.ContextInfo {
+	if info == nil {
+		info = &waE2E.ContextInfo{}
+	}
+	info.NonJIDMentions = proto.Uint32(1)
+	return info
+}
+
 // ExtractContextInfo returns the ContextInfo of the message content, nil for plain text
 func ExtractContextInfo(msg *waE2E.Message) *waE2E.ContextInfo {
 	if msg == nil {

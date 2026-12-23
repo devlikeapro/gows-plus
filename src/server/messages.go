@@ -80,6 +80,10 @@ func (s *Server) SendMessage(ctx context.Context, req *__.MessageRequest) (*__.M
 		contextInfo = cli.PopulateContextInfoWithMentions(contextInfo, req.GetMentions())
 	}
 
+	if req.GetMentionAll() {
+		contextInfo = cli.PopulateContextInfoWithMentionAll(contextInfo)
+	}
+
 	if jid == types.StatusBroadcastJID {
 		// on unless the request turns it off
 		canBeReshared := req.GetCanBeReshared() == nil || req.GetCanBeReshared().GetValue()
