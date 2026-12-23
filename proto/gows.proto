@@ -827,6 +827,13 @@ message GetChatsRequest {
   Pagination pagination = 3;
   ChatFilter filter = 4;
   OptionalBool merge = 5;
+
+  enum Addressing {
+    PN = 0;
+    LID = 1;
+  }
+  // Which JID to return for merged direct chats
+  Addressing addressing = 6;
 }
 
 //

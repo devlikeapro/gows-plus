@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 
+	"github.com/devlikeapro/gows/storage"
 	"github.com/samber/lo"
 	waBinary "go.mau.fi/whatsmeow/binary"
 	"go.mau.fi/whatsmeow/store"
@@ -135,6 +136,27 @@ func getManyLIDsForPNs(ctx context.Context, lids store.LIDStore, pns []types.JID
 		maps.Copy(result, found)
 	}
 	return result, nil
+}
+
+// AddressChatsByLID replaces phone number JIDs with LIDs in place, using only locally known mappings.
+// Chats without a known LID keep their JID.
+func (gows *GoWS) AddressChatsByLID(ctx context.Context, chats []*storage.StoredChat) error {
+	pns := make([]types.JID, 0, len(chats))
+	for _, chat := range chats {
+		if chat.Jid.Server == types.DefaultUserServer {
+			pns = append(pns, chat.Jid)
+		}
+	}
+	lids, err := getManyLIDsForPNs(ctx, gows.Store.LIDs, pns)
+	if err != nil {
+		return err
+	}
+	for _, chat := range chats {
+		if lid, ok := lids[chat.Jid]; ok && !lid.IsEmpty() {
+			chat.Jid = lid
+		}
+	}
+	return nil
 }
 
 func (gows *GoWS) isOwnJID(jid types.JID) bool {

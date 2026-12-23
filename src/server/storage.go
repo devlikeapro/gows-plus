@@ -137,6 +137,12 @@ func (s *Server) GetChats(ctx context.Context, req *__.GetChatsRequest) (*__.Jso
 	if err != nil {
 		return nil, err
 	}
+	if merge && req.GetAddressing() == __.GetChatsRequest_LID {
+		err = cli.AddressChatsByLID(ctx, chats)
+		if err != nil {
+			return nil, fmt.Errorf("error resolving lids for chats: %w", err)
+		}
+	}
 	response, err := toJsonList(chats)
 	if err != nil {
 		return nil, fmt.Errorf("error marshaling chats: %w", err)
