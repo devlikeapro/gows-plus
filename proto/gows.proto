@@ -134,6 +134,7 @@ service MessageService {
   rpc SubscribePresence(SubscribePresenceRequest) returns (Empty);
   rpc CheckPhones(CheckPhonesRequest) returns (CheckPhonesResponse);
   rpc MarkChatUnread(ChatUnreadRequest) returns (Empty);
+  rpc ArchiveChat(ChatArchiveRequest) returns (Empty);
 
   //
   // Account
@@ -615,6 +616,12 @@ message ChatUnreadRequest {
   Session session = 1;
   string jid = 2;
   bool read = 3;
+}
+
+message ChatArchiveRequest {
+  Session session = 1;
+  string jid = 2;
+  bool archive = 3;
 }
 
 message PhoneInfo {
