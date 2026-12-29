@@ -69,6 +69,13 @@ func (s *Server) CreateGroup(ctx context.Context, req *__.CreateGroupRequest) (*
 		Name:         req.Name,
 		Participants: jids,
 	}
+	if req.GetCommunityJid() != "" {
+		community, err := types.ParseJID(req.GetCommunityJid())
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse community JID (%s): %w", req.GetCommunityJid(), err)
+		}
+		request.LinkedParentJID = community
+	}
 	group, err := cli.CreateGroup(ctx, request)
 	if err != nil {
 		return nil, err

@@ -126,6 +126,14 @@ service MessageService {
   rpc UpdateGroupRequestParticipants(UpdateRequestParticipantsRequest) returns (JsonList);
 
   //
+  // Communities
+  //
+  rpc CreateCommunity(CreateCommunityRequest) returns (Json);
+  rpc GetCommunityGroups(JidRequest) returns (JsonList); // groups linked to the community, announcement group included
+  rpc LinkCommunityGroup(CommunityGroupRequest) returns (Empty);
+  rpc UnlinkCommunityGroup(CommunityGroupRequest) returns (Empty);
+
+  //
   // Actions
   //
   rpc GetProfilePicture (ProfilePictureRequest) returns (ProfilePictureResponse);
@@ -318,6 +326,18 @@ message CreateGroupRequest {
   Session session = 1;
   string name = 2;
   repeated string participants = 3;
+  string communityJid = 4; // create the group inside the community, empty for a regular group
+}
+
+message CreateCommunityRequest {
+  Session session = 1;
+  string name = 2;
+}
+
+message CommunityGroupRequest {
+  Session session = 1;
+  string communityJid = 2;
+  string groupJid = 3;
 }
 
 message SetPictureRequest {
