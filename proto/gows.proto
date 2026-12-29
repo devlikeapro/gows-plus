@@ -143,6 +143,8 @@ service MessageService {
   rpc FetchReachoutTimelock(Session) returns (Json);
   // Fetch the account's current new-chat message capping (per-cycle quota).
   rpc FetchMessageCapping(Session) returns (Json);
+  // Get who receives the account's statuses by default.
+  rpc GetStatusPrivacy(Session) returns (Json);
 
   //
   // Message
