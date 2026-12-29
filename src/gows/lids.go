@@ -122,6 +122,22 @@ func (gows *GoWS) ResolveLidByPN(ctx context.Context, pn types.JID) (types.JID, 
 	return gows.Store.LIDs.GetLIDForPN(ctx, pn)
 }
 
+// ResolveChatLid returns the LID of a phone number chat.
+// Other chats, and phone numbers without a known LID, are returned as is.
+func (gows *GoWS) ResolveChatLid(ctx context.Context, jid types.JID) (types.JID, error) {
+	if jid.Server != types.DefaultUserServer {
+		return jid, nil
+	}
+	lid, err := gows.ResolveLidByPN(ctx, jid)
+	if err != nil {
+		return types.EmptyJID, err
+	}
+	if lid.IsEmpty() {
+		return jid, nil
+	}
+	return lid, nil
+}
+
 // lidLookupBatchSize keeps one IN (...) query below the bind variable limits (SQLite 32766, Postgres 65535)
 const lidLookupBatchSize = 5000
 

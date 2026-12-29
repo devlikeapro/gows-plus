@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/devlikeapro/gows/proto"
 	"go.mau.fi/whatsmeow"
@@ -85,6 +86,35 @@ func (s *Server) MarkChatUnread(ctx context.Context, req *__.ChatUnreadRequest) 
 	}
 
 	patch := appstate.BuildMarkChatAsRead(jid, req.GetRead(), last.Timestamp, last.Key)
+	if err = cli.SendAppState(ctx, patch); err != nil {
+		return nil, err
+	}
+	return &__.Empty{}, nil
+}
+
+// ArchiveChat archives or unarchives a chat via app state patch.
+// Archiving also unpins the chat.
+func (s *Server) ArchiveChat(ctx context.Context, req *__.ChatArchiveRequest) (*__.Empty, error) {
+	cli, err := s.Sm.Get(req.GetSession().GetId())
+	if err != nil {
+		return nil, err
+	}
+	jid, err := types.ParseJID(req.GetJid())
+	if err != nil {
+		return nil, err
+	}
+	// Archive state is stored under the chat's LID
+	jid, err = cli.ResolveChatLid(ctx, jid)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve chat lid: %w", err)
+	}
+
+	last, err := cli.GetLastMessageRef(jid)
+	if err != nil {
+		return nil, err
+	}
+
+	patch := appstate.BuildArchive(jid, req.GetArchive(), last.Timestamp, last.Key)
 	if err = cli.SendAppState(ctx, patch); err != nil {
 		return nil, err
 	}
