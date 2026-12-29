@@ -269,6 +269,7 @@ message SessionIgnoreJidsConfig {
   bool groups = 2;
   bool newsletters = 3;
   bool broadcast = 4;
+  bool bots = 5;
 }
 
 message SessionConfig {

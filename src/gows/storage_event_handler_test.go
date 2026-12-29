@@ -395,3 +395,22 @@ func TestHandleGroupMembersLeft(t *testing.T) {
 		t.Fatalf("unexpected deletes %v", labels.deleted)
 	}
 }
+
+func TestShouldIgnoreJIDBots(t *testing.T) {
+	bot := types.NewJID("111111111111111", types.BotServer)
+	user := types.NewJID("11111111111", types.DefaultUserServer)
+	st, _, _, _ := newTestHandler()
+
+	st.ignoreJids = &IgnoreJidsConfig{}
+	if st.shouldIgnoreJID(bot) {
+		t.Fatal("bots must not be ignored by default")
+	}
+
+	st.ignoreJids = &IgnoreJidsConfig{Bots: true}
+	if !st.shouldIgnoreJID(bot) {
+		t.Fatal("bots must be ignored when enabled")
+	}
+	if st.shouldIgnoreJID(user) {
+		t.Fatal("regular chats must not be ignored")
+	}
+}

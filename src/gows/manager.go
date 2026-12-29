@@ -68,6 +68,8 @@ type IgnoreJidsConfig struct {
 	// Broadcast indicates whether to ignore broadcast list JIDs (types.BroadcastServer),
 	// excluding the special "status@broadcast" JID which is controlled by the Status flag above.
 	Broadcast bool
+	// Bots indicates whether to ignore JIDs with server type BotServer (bot), such as Meta AI
+	Bots bool
 }
 
 // SessionConfig contains configuration for a WhatsApp session.

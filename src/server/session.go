@@ -58,6 +58,7 @@ func (s *Server) StartSession(ctx context.Context, req *__.StartSessionRequest) 
 			Groups:      req.Config.Ignore.Groups,
 			Newsletters: req.Config.Ignore.Newsletters,
 			Broadcast:   req.Config.Ignore.Broadcast,
+			Bots:        req.Config.Ignore.Bots,
 		}
 	}
 

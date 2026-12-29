@@ -46,6 +46,8 @@ func (st *StorageEventHandler) shouldIgnoreJID(jid types.JID) bool {
 		return st.ignoreJids.Groups
 	case types.NewsletterServer:
 		return st.ignoreJids.Newsletters
+	case types.BotServer:
+		return st.ignoreJids.Bots
 	default:
 		return false
 	}
